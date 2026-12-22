@@ -78,9 +78,85 @@ class AddressViewModel(
         _selectedAddress.value = null
     }
 
-    fun saveCityState(id:Int, city: String, state: String) {
+    fun saveCityState(id: Int, city: String, state: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                // Buscamos la dirección actual
+                val currentAddress = repository.getAddressById(id)
 
-        _selectedAddress.value = null
+                if (currentAddress != null) {
+                    val updatedAddress = currentAddress.copy(
+                        city = city,
+                        stateProvince = state,
+                        modifiedDate = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
+                    )
+
+                    repository.updateAddress(updatedAddress)
+
+                    _uiMessage.value = "Dirección actualizada correctamente"
+                }
+            } catch (e: Exception) {
+                _uiMessage.value = "Error al actualizar: ${e.message}"
+                e.printStackTrace()
+            } finally {
+                _selectedAddress.value = null
+            }
+        }
+    }
+
+    fun exportCsv(contentResolver: ContentResolver, destinationUri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                // Obtener la lista actual de direcciones
+                val currentAddresses = addresses.value
+
+                // Abrir OutputStream en la ubicación elegida por el usuario
+                contentResolver.openOutputStream(destinationUri)?.use { outputStream ->
+                    addressCsvParser.write(currentAddresses, outputStream)
+                }
+
+                _uiMessage.value = "CSV guardado exitosamente"
+            } catch (e: Exception) {
+                _uiMessage.value = "Error al exportar CSV: ${e.message}"
+                e.printStackTrace()
+            }
+        }
+    }
+
+    fun updateAndExportCsv(
+        contentResolver: ContentResolver,
+        destinationUri: Uri,
+        targetAddressId: Int,
+        newCity: String,
+        newState: String
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val currentAddresses = addresses.value
+
+
+                val updatedList = addressCsvParser.updateAddress(currentAddresses, targetAddressId) { entity ->
+                    entity.copy(
+                        city = newCity,
+                        stateProvince = newState,
+                        modifiedDate = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
+                    )
+                }
+
+
+                contentResolver.openOutputStream(destinationUri)?.use { outputStream ->
+                    addressCsvParser.write(updatedList, outputStream)
+                }
+
+
+                repository.replaceAddresses(updatedList)
+
+                _uiMessage.value = "CSV actualizado y guardado correctamente"
+            } catch (e: Exception) {
+                _uiMessage.value = "Error al actualizar y guardar: ${e.message}"
+                e.printStackTrace()
+            }
+        }
     }
 
     fun importCsv(contentResolver: ContentResolver, uri: Uri) {
@@ -96,4 +172,6 @@ class AddressViewModel(
             }
         }
     }
+
+
 }

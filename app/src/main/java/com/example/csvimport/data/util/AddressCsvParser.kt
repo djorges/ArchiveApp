@@ -5,11 +5,13 @@ import org.apache.commons.csv.CSVFormat
 import org.apache.commons.csv.CSVRecord
 import org.koin.core.annotation.Singleton
 import java.io.InputStream
+import java.io.OutputStream
+import java.io.OutputStreamWriter
 
 @Singleton
 class AddressCsvParser {
 
-    private val requiredHeaders = setOf(
+    private val headers = arrayOf(
         "AddressID",
         "AddressLine1",
         "AddressLine2",
@@ -21,10 +23,16 @@ class AddressCsvParser {
         "ModifiedDate"
     )
 
+    private val requiredHeaders = headers.toSet()
+
     private val inputFormat = CSVFormat.DEFAULT.builder()
         .setHeader()
         .setSkipHeaderRecord(true)
         .setTrim(true)
+        .get()
+
+    private val outputFormat = CSVFormat.DEFAULT.builder()
+        .setHeader(*headers)
         .get()
 
     fun parse(input: InputStream): List<AddressEntity> {
@@ -38,6 +46,44 @@ class AddressCsvParser {
                     validateRecord(record)
                     record.toAddressEntity()
                 }
+            }
+        }
+    }
+
+
+    fun write(addresses: List<AddressEntity>, output: OutputStream) {
+        OutputStreamWriter(output, Charsets.UTF_8).use { writer ->
+            outputFormat.print(writer).use { printer ->
+                addresses.forEach { entity ->
+                    printer.printRecord(
+                        entity.addressId,
+                        entity.addressLine1,
+                        entity.addressLine2.orEmpty(),
+                        entity.city,
+                        entity.stateProvince,
+                        entity.countryRegion,
+                        entity.postalCode,
+                        entity.rowguid,
+                        entity.modifiedDate
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * Devuelve una nueva lista actualizando los atributos de una dirección buscando por su [addressId].
+     */
+    fun updateAddress(
+        addresses: List<AddressEntity>,
+        targetAddressId: Int,
+        update: (AddressEntity) -> AddressEntity
+    ): List<AddressEntity> {
+        return addresses.map { entity ->
+            if (entity.addressId == targetAddressId) {
+                update(entity)
+            } else {
+                entity
             }
         }
     }

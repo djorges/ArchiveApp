@@ -8,6 +8,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.example.csvimport.presentation.ui.screen.AddressScreen
 import com.example.csvimport.presentation.ui.screen.DashboardScreen
+import com.example.csvimport.presentation.ui.screen.EditAddressScreen
 import com.example.csvimport.presentation.ui.screen.SigninScreen
 import com.example.csvimport.presentation.ui.screen.SignupScreen
 
@@ -34,10 +35,12 @@ fun NavigationHost(
                 )
             }
             entry<AppRoutes.AddressDetail> { key ->
-               /* AddressDetailScreen(
-                    addressId = key.addressId,
-                    onBack = { backStack.removeLastOrNull() }
-                )*/
+               EditAddressScreen(
+                   addressId = key.addressId,
+                   onBack = { backStack.removeLastOrNull() },
+                   onDelete = { },
+                   onValidateLocation = { },
+               )
             }
             entry<AppRoutes.Signup> {
                 SignupScreen(
