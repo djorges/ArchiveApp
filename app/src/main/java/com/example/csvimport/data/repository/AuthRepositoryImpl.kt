@@ -1,5 +1,8 @@
 package com.example.csvimport.data.repository
 
+import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.auth.FacebookAuthProvider
+import kotlinx.coroutines.CancellationException
 import com.example.csvimport.domain.UiState
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
