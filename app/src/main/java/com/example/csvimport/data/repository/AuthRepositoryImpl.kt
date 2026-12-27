@@ -8,7 +8,6 @@ import kotlinx.coroutines.tasks.await
 import org.koin.core.annotation.Singleton
 
 
-
 @Singleton(binds = [AuthRepository::class])
 class AuthRepositoryImpl(
     private val firebaseAuth: FirebaseAuth
@@ -27,7 +26,6 @@ class AuthRepositoryImpl(
             .user
     }
 
-
     override suspend fun signup(
         name: String,
         email: String,
@@ -37,9 +35,8 @@ class AuthRepositoryImpl(
             .createUserWithEmailAndPassword(email.trim(), password)
             .await()
             .user
-            ?: throw IllegalStateException("Firebase user is null")
+            ?: error("Firebase user is null")
 
-        // Actualizar el nombre del usuario
         user.updateProfile(
             userProfileChangeRequest {
                 displayName = name.trim()
@@ -47,6 +44,60 @@ class AuthRepositoryImpl(
         ).await()
 
         user
+    }
+
+    override suspend fun loginWithGoogle(
+        idToken: String
+    ): UiState<FirebaseUser> = executeAuth {
+
+        require(idToken.isNotBlank()) {
+            "Google ID token is empty"
+        }
+
+        val credential = GoogleAuthProvider
+            .getCredential(idToken, null)
+
+        firebaseAuth
+            .signInWithCredential(credential)
+            .await()
+            .user
+    }
+
+    override suspend fun loginWithFacebook(
+        accessToken: String
+    ): UiState<FirebaseUser> = executeAuth {
+
+        require(accessToken.isNotBlank()) {
+            "Facebook access token is empty"
+        }
+
+        val credential = FacebookAuthProvider
+            .getCredential(accessToken)
+
+        firebaseAuth
+            .signInWithCredential(credential)
+            .await()
+            .user
+    }
+
+    override suspend fun forgotPassword(
+        email: String
+    ): UiState<String> = try {
+
+        require(email.isNotBlank()) {
+            "Email cannot be empty"
+        }
+
+        firebaseAuth.sendPasswordResetEmail(email.trim()).await()
+
+        UiState.Success("Password reset email sent")
+
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        UiState.Failure(
+            e.message ?: "Error al cambiar contraseña"
+        )
     }
 
     override fun logout() {
@@ -58,19 +109,15 @@ class AuthRepositoryImpl(
     ): UiState<FirebaseUser> = try {
 
         val user = action()
-            ?: throw IllegalStateException("Firebase user is null")
+            ?: error("Firebase user is null")
 
         UiState.Success(user)
-    } catch (e: Exception) {
-        UiState.Failure(e.message ?: "Error al autenticar")
-    }
 
-    override suspend fun forgotPassword(
-        email: String
-    ): UiState<String> = try {
-        firebaseAuth.sendPasswordResetEmail(email).await()
-        UiState.Success("Password reset email sent")
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
-        UiState.Failure(e.message ?: "Error al cambiar contraseña")
+        UiState.Failure(
+            e.message ?: "Error al autenticar"
+        )
     }
 }
