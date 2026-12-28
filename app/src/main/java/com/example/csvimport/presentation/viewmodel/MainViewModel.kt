@@ -175,5 +175,66 @@ class MainViewModel(
         }
     }
 
+    fun loginWithGoogle(idToken: String) {
+        authenticate {
+            authRepository.loginWithGoogle(idToken)
+        }
+    }
 
+    fun loginWithFacebook(accessToken: String) {
+        authenticate {
+            authRepository.loginWithFacebook(accessToken)
+        }
+    }
+
+    fun login(email: String, password: String) {
+        authenticate {
+            authRepository.login(email, password)
+        }
+    }
+
+    fun signup(name: String, email: String, password: String) {
+        authenticate {
+            authRepository.signup(name, email, password)
+        }
+    }
+
+    fun logout() {
+        authRepository.logout()
+        _authState.value = UiState.Initial
+    }
+
+    private fun authenticate(
+        action: suspend () -> UiState<FirebaseUser>
+    ) {
+        viewModelScope.launch {
+            _authState.value = UiState.Loading
+
+            _authState.value = action()
+        }
+    }
+
+   
+    fun loginWithGoogle(idToken: String) {
+        authenticate {
+            authRepository.loginWithGoogle(idToken)
+        }
+    }
+
+    fun loginWithFacebook(accessToken: String) {
+        authenticate {
+            authRepository.loginWithFacebook(accessToken)
+        }
+    }
+
+
+    private fun authenticate(
+        action: suspend () -> UiState<FirebaseUser>
+    ) {
+        viewModelScope.launch {
+            _authState.value = UiState.Loading
+
+            _authState.value = action()
+        }
+    }
 }
