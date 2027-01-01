@@ -23,21 +23,13 @@ class MainViewModel(
     private val authRepository: AuthRepository,
     private val userRepository: UserRepository
 ) : ViewModel() {
+private val _formState = MutableStateFlow(AuthFormState())
+    val formState: StateFlow<AuthFormState> = _formState.asStateFlow()
 
-    // Formulario
-    private val _forgotPasswordState = MutableStateFlow<UiState<String>>(UiState.Initial)
-    val forgotPasswordState: StateFlow<UiState<String>> = _forgotPasswordState.asStateFlow()
+    private val _forgotPasswordState =
+        MutableStateFlow<UiState<String>>(UiState.Initial)
+    val forgotPasswordState = _forgotPasswordState.asStateFlow()
 
-    private val _name = MutableStateFlow("")
-    val name = _name.asStateFlow()
-
-    private val _email = MutableStateFlow("")
-    val email = _email.asStateFlow()
-
-    private val _password = MutableStateFlow("")
-    val password = _password.asStateFlow()
-
-    // Estados de autenticación
     private val _signupState =
         MutableStateFlow<UiState<FirebaseUser>>(UiState.Initial)
     val signupState = _signupState.asStateFlow()
@@ -46,17 +38,40 @@ class MainViewModel(
         MutableStateFlow<UiState<FirebaseUser>>(UiState.Initial)
     val loginState = _loginState.asStateFlow()
 
-    // Actualización de campos
+    // Actualización del formulario
+
     fun onNameChange(value: String) {
-        _name.value = value
+        _formState.update {
+            it.copy(name = value, nameError = null)
+        }
     }
 
     fun onEmailChange(value: String) {
-        _email.value = value
+        _formState.update {
+            it.copy(email = value, emailError = null)
+        }
     }
 
     fun onPasswordChange(value: String) {
-        _password.value = value
+        _formState.update {
+            it.copy(password = value, passwordError = null)
+        }
+    }
+
+    fun onConfirmPasswordChange(value: String) {
+        _formState.update {
+            it.copy(confirmPassword = value)
+        }
+    }
+
+    fun togglePasswordVisibility() {
+        _formState.update {
+            it.copy(isPasswordVisible = !it.isPasswordVisible)
+        }
+    }
+
+    fun resetForm() {
+        _formState.value = AuthFormState()
     }
 
     // Registro
