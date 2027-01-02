@@ -74,31 +74,89 @@ private val _formState = MutableStateFlow(AuthFormState())
         _formState.value = AuthFormState()
     }
 
-    // Registro
-    fun signupUser() {
-        val currentName = _name.value.trim()
-        val currentEmail = _email.value.trim()
-        val currentPassword = _password.value
+    // Validaciones
 
-        if (!validateSignUp(currentName, currentEmail, currentPassword)) {
-            return
+    private fun validateSignUp(): Boolean {
+        val form = _formState.value
+
+        val nameError = if (form.name.isBlank()) {
+            "El nombre es obligatorio"
+        } else null
+
+        val emailError = if (!android.util.Patterns.EMAIL_ADDRESS
+                .matcher(form.email.trim()).matches()
+        ) {
+            "Email inválido"
+        } else null
+
+        val passwordError = when {
+            form.password.length < 8 ->
+                "La contraseña debe tener al menos 8 caracteres"
+
+            form.password != form.confirmPassword ->
+                "Las contraseñas no coinciden"
+
+            else -> null
         }
+
+        _formState.update {
+            it.copy(
+                nameError = nameError,
+                emailError = emailError,
+                passwordError = passwordError
+            )
+        }
+
+        return nameError == null &&
+                emailError == null &&
+                passwordError == null
+    }
+
+    private fun validateLogin(): Boolean {
+        val form = _formState.value
+
+        val emailError = if (!android.util.Patterns.EMAIL_ADDRESS
+                .matcher(form.email.trim()).matches()
+        ) {
+            "Email inválido"
+        } else null
+
+        val passwordError = if (form.password.isBlank()) {
+            "La contraseña es obligatoria"
+        } else null
+
+        _formState.update {
+            it.copy(
+                emailError = emailError,
+                passwordError = passwordError
+            )
+        }
+
+        return emailError == null && passwordError == null
+    }
+
+    // Registro
+
+    fun signupUser() {
+        if (!validateSignUp()) return
+
+        val form = _formState.value
 
         viewModelScope.launch {
             _signupState.value = UiState.Loading
 
             try {
                 val result = authRepository.signup(
-                    currentName,
-                    currentEmail,
-                    currentPassword
+                    name = form.name.trim(),
+                    email = form.email.trim(),
+                    password = form.password
                 )
 
                 if (result is UiState.Success) {
                     userRepository.createUser(
                         User(
                             uid = result.data.uid,
-                            name = currentName,
+                            name = form.name.trim(),
                             role = "USER"
                         )
                     )
@@ -106,8 +164,9 @@ private val _formState = MutableStateFlow(AuthFormState())
 
                 _signupState.value = result
 
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                // Adaptar al tipo de error de tu UiState
                 _signupState.value = UiState.Failure(
                     e.message ?: "Error al registrarse"
                 )
@@ -116,23 +175,23 @@ private val _formState = MutableStateFlow(AuthFormState())
     }
 
     // Login
-    fun loginUser() {
-        val currentEmail = _email.value.trim()
-        val currentPassword = _password.value
 
-        if (!validateLogin(currentEmail, currentPassword)) {
-            return
-        }
+    fun loginUser() {
+        if (!validateLogin()) return
+
+        val form = _formState.value
 
         viewModelScope.launch {
             _loginState.value = UiState.Loading
 
             try {
                 _loginState.value = authRepository.login(
-                    currentEmail,
-                    currentPassword
+                    email = form.email.trim(),
+                    password = form.password
                 )
 
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _loginState.value = UiState.Failure(
                     e.message ?: "Error al iniciar sesión"
@@ -141,46 +200,25 @@ private val _formState = MutableStateFlow(AuthFormState())
         }
     }
 
-    // Validaciones
-    private fun validateSignUp(
-        name: String,
-        email: String,
-        password: String
-    ): Boolean {
-        if (name.isBlank() || email.isBlank() || password.isBlank()) {
-            _signupState.value = UiState.Failure(
-                "Todos los campos son obligatorios"
-            )
-            return false
-        }
-
-        return true
-    }
-
-    private fun validateLogin(
-        email: String,
-        password: String
-    ): Boolean {
-        if (email.isBlank() || password.isBlank()) {
-            _loginState.value = UiState.Failure(
-                "Email y contraseña son obligatorios"
-            )
-            return false
-        }
-        return true
-    }
+    // Recuperación de contraseña
 
     fun forgotPassword() {
+        val email = _formState.value.email.trim()
+
+        if (!android.util.Patterns.EMAIL_ADDRESS
+                .matcher(email).matches()
+        ) {
+            _formState.update {
+                it.copy(emailError = "Email inválido")
+            }
+            return
+        }
+
         viewModelScope.launch {
             _forgotPasswordState.value = UiState.Loading
 
-            val currentEmail = _email.value
-
-            if (currentEmail.isNotEmpty()) {
-                val result = authRepository.forgotPassword(currentEmail)
-
-                _forgotPasswordState.value = result
-            }
+            _forgotPasswordState.value =
+                authRepository.forgotPassword(email)
         }
     }
 
@@ -200,23 +238,6 @@ private val _formState = MutableStateFlow(AuthFormState())
         authenticate {
             authRepository.loginWithFacebook(accessToken)
         }
-    }
-
-    fun login(email: String, password: String) {
-        authenticate {
-            authRepository.login(email, password)
-        }
-    }
-
-    fun signup(name: String, email: String, password: String) {
-        authenticate {
-            authRepository.signup(name, email, password)
-        }
-    }
-
-    fun logout() {
-        authRepository.logout()
-        _authState.value = UiState.Initial
     }
 
     private fun authenticate(
@@ -239,17 +260,6 @@ private val _formState = MutableStateFlow(AuthFormState())
     fun loginWithFacebook(accessToken: String) {
         authenticate {
             authRepository.loginWithFacebook(accessToken)
-        }
-    }
-
-
-    private fun authenticate(
-        action: suspend () -> UiState<FirebaseUser>
-    ) {
-        viewModelScope.launch {
-            _authState.value = UiState.Loading
-
-            _authState.value = action()
         }
     }
 }
